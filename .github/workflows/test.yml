@@ -1,0 +1,40 @@
+name: test
+on: [push, workflow_dispatch]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        grafana: ["11.6.8", "latest"]
+    env:
+      GRAFANA: ${{ matrix.grafana }}
+      COMPOSE: docker compose -f demo/compose.yml
+    steps:
+      - uses: actions/checkout@v4
+      - run: $COMPOSE up -d --build --quiet-pull
+      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright >/dev/null && npx playwright install chromium >/dev/null && ln -s /tmp/pw/node_modules $GITHUB_WORKSPACE/node_modules
+      - name: Let the demo run
+        run: sleep 240; curl -s localhost:3000/api/health
+      - name: The counters match the requests we sent
+        run: python3 test/check.py normal
+      - run: sleep 60; mkdir -p shots; node test/shot.mjs normal-${{ matrix.grafana }} dark now-6m; node test/shot.mjs normal-light-${{ matrix.grafana }} light now-6m
+      - name: Break the database for one minute
+        run: |
+          sql() { $COMPOSE exec -T mlflow python -c "import sqlite3;c=sqlite3.connect('/mlflow/mlflow.db',timeout=20);c.execute('$1');c.commit()"; }
+          sql "ALTER TABLE experiments RENAME TO experiments_x"
+          for i in $(seq 12); do
+            curl -s -o /dev/null -w "%{http_code} " "localhost:5000/api/2.0/mlflow/experiments/get?experiment_id=1"
+            sleep 5
+          done
+          sql "ALTER TABLE experiments_x RENAME TO experiments"; sleep 25; curl -s localhost:5000/metrics | grep -E "status=\"5|server_errors" | grep -v bucket
+      - run: python3 test/check.py broken
+      - run: node test/shot.mjs broken-${{ matrix.grafana }} dark now-9m; node test/shot.mjs phone-${{ matrix.grafana }} dark now-9m 390 1500
+      - name: Stop MLflow
+        run: $COMPOSE stop mlflow; python3 test/check.py down; node test/shot.mjs down-${{ matrix.grafana }} dark now-9m
+      - if: always()
+        run: $COMPOSE logs --tail 15 mlflow traffic grafana | cut -c1-250
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.grafana }}", path: shots }

@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const [,, name, theme, from, width = '1600', height = '1420'] = process.argv;
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: +width, height: +height } });
+const errors = [];
+p.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 200)));
+await p.goto(`http://localhost:3000/d/mlflow-server?kiosk&theme=${theme}&from=${from}&to=now`, { waitUntil: 'load' });
+await p.waitForTimeout(9000);
+const text = await p.evaluate(() => document.body.innerText);
+console.log(name, 'panel errors:', (text.match(/Panel plugin not found|An unexpected error|Datasource .* was not found/g) || []).length, '| console errors:', errors.length, errors.slice(0, 3));
+await p.screenshot({ path: `shots/${name}.png` });
+await b.close();

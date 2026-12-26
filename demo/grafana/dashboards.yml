@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: mlflow
+    type: file
+    options:
+      path: /dashboards
