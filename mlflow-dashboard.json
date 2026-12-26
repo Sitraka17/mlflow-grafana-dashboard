@@ -230,13 +230,13 @@
         "textMode": "auto",
         "justifyMode": "auto",
         "orientation": "auto",
-        "wideLayout": true
+        "wideLayout": false
       }
     },
     {
       "id": 3,
       "type": "stat",
-      "title": "MLflow version",
+      "title": "Version",
       "description": "Version of the running server. It appears after the first counted request.",
       "datasource": {
         "type": "prometheus",
@@ -296,7 +296,7 @@
         "textMode": "name",
         "justifyMode": "auto",
         "orientation": "auto",
-        "wideLayout": true
+        "wideLayout": false
       }
     },
     {
@@ -362,7 +362,7 @@
         "textMode": "auto",
         "justifyMode": "auto",
         "orientation": "auto",
-        "wideLayout": true
+        "wideLayout": false
       }
     },
     {
@@ -437,7 +437,7 @@
         "textMode": "auto",
         "justifyMode": "auto",
         "orientation": "auto",
-        "wideLayout": true
+        "wideLayout": false
       }
     },
     {
@@ -511,13 +511,13 @@
         "textMode": "auto",
         "justifyMode": "auto",
         "orientation": "auto",
-        "wideLayout": true
+        "wideLayout": false
       }
     },
     {
       "id": 7,
       "type": "stat",
-      "title": "Spans received",
+      "title": "Spans",
       "description": "Trace spans stored per second (OTLP endpoint /v1/traces).",
       "datasource": {
         "type": "prometheus",
@@ -577,14 +577,14 @@
         "textMode": "auto",
         "justifyMode": "auto",
         "orientation": "auto",
-        "wideLayout": true
+        "wideLayout": false
       }
     },
     {
       "id": 8,
       "type": "stat",
       "title": "Trace errors",
-      "description": "Server errors while storing traces, over the selected time range. The first error after a start is not counted by Prometheus increase().",
+      "description": "Server errors while storing traces, over the selected time range. The very first error is counted too.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -602,7 +602,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "sum(increase(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"}[$__range])) or vector(0)",
+          "expr": "sum(clamp_min(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} - (mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} offset $__range or mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} * 0), 0)) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -648,13 +648,13 @@
         "textMode": "auto",
         "justifyMode": "auto",
         "orientation": "auto",
-        "wideLayout": true
+        "wideLayout": false
       }
     },
     {
       "id": 9,
       "type": "stat",
-      "title": "Trace latency p95",
+      "title": "Trace p95",
       "description": "95% of the OTLP requests are faster than this.",
       "datasource": {
         "type": "prometheus",
@@ -722,7 +722,7 @@
         "textMode": "auto",
         "justifyMode": "auto",
         "orientation": "auto",
-        "wideLayout": true
+        "wideLayout": false
       }
     },
     {
@@ -751,7 +751,7 @@
         "x": 0,
         "y": 6,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
@@ -891,7 +891,7 @@
         "x": 12,
         "y": 6,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
@@ -1040,9 +1040,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 15,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
@@ -1051,7 +1051,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "sum by (method, status) (rate(mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"}[$__rate_interval]))",
+          "expr": "sum by (method, status) (clamp_min(mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"} - (mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"} offset $__rate_interval or mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"} * 0), 0)) / ($__rate_interval_ms / 1000)",
           "legendFormat": "{{method}} {{status}}",
           "instant": false,
           "range": true,
@@ -1119,9 +1119,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 14,
+        "y": 15,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
@@ -1194,7 +1194,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 24,
         "w": 24,
         "h": 1
       },
@@ -1211,9 +1211,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 25,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
@@ -1290,9 +1290,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 23,
+        "y": 25,
         "w": 12,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
@@ -1314,7 +1314,7 @@
             "uid": "${datasource}"
           },
           "refId": "B",
-          "expr": "sum(rate(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) or vector(0)",
+          "expr": "sum(clamp_min(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} - (mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} offset $__rate_interval or mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} * 0), 0)) / ($__rate_interval_ms / 1000) or vector(0)",
           "legendFormat": "server errors",
           "instant": false,
           "range": true,
@@ -1413,9 +1413,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 34,
         "w": 8,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
@@ -1564,9 +1564,9 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 31,
+        "y": 34,
         "w": 8,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {
@@ -1687,9 +1687,9 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 31,
+        "y": 34,
         "w": 8,
-        "h": 8
+        "h": 9
       },
       "targets": [
         {

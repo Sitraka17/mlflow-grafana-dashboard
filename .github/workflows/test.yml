@@ -7,8 +7,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        grafana: ["11.6.8", "latest"]
+        include:
+          - { grafana: "11.6.8", mlflow: "3.19.0" }
+          - { grafana: "latest", mlflow: "3.19.0" }
+          - { grafana: "latest", mlflow: "3.17.0" }
     env:
+      MLFLOW: ${{ matrix.mlflow }}
       GRAFANA: ${{ matrix.grafana }}
       COMPOSE: docker compose -f demo/compose.yml
     steps:
@@ -24,17 +28,18 @@ jobs:
         run: |
           sql() { $COMPOSE exec -T mlflow python -c "import sqlite3;c=sqlite3.connect('/mlflow/mlflow.db',timeout=20);c.execute('$1');c.commit()"; }
           sql "ALTER TABLE experiments RENAME TO experiments_x"
+          $COMPOSE exec -T traffic python - < test/bad_traces.py
           for i in $(seq 12); do
             curl -s -o /dev/null -w "%{http_code} " "localhost:5000/api/2.0/mlflow/experiments/get?experiment_id=1"
             sleep 5
           done
           sql "ALTER TABLE experiments_x RENAME TO experiments"; sleep 25; curl -s localhost:5000/metrics | grep -E "status=\"5|server_errors" | grep -v bucket
       - run: python3 test/check.py broken
-      - run: node test/shot.mjs broken-${{ matrix.grafana }} dark now-9m; node test/shot.mjs phone-${{ matrix.grafana }} dark now-9m 390 1500
+      - run: node test/shot.mjs broken-${{ matrix.grafana }} dark now-9m; node test/shot.mjs phone-${{ matrix.grafana }} dark now-9m 390 1500; node test/shot.mjs light-${{ matrix.grafana }} light now-9m
       - name: Stop MLflow
         run: $COMPOSE stop mlflow; python3 test/check.py down; node test/shot.mjs down-${{ matrix.grafana }} dark now-9m
       - if: always()
         run: $COMPOSE logs --tail 15 mlflow traffic grafana | cut -c1-250
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "shots-${{ matrix.grafana }}", path: shots }
+        with: { name: "shots-${{ matrix.grafana }}-${{ matrix.mlflow }}", path: shots }

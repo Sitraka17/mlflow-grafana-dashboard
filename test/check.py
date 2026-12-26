@@ -37,10 +37,15 @@ def panels():
         for t in p.get("targets", []):
             e = t["expr"].replace("$job", ".*").replace("$instance", ".*").replace("$__range", "10m")
             q = {"refId": "A", "datasource": {"uid": "prometheus"}, "expr": e, "instant": t["instant"], "range": t["range"], "legendFormat": t["legendFormat"], "intervalMs": 5000, "maxDataPoints": 200}
+            errors_panel = p["title"] == "Trace errors"
             f = call(G + "/api/ds/query", {"from": "now-4m", "to": "now", "queries": [q]})["results"]["A"]
             v = [x for fr in f.get("frames", []) for c in fr["data"]["values"][1:] for x in c if x is not None and not math.isnan(x)]
             names = [c["name"] for fr in f.get("frames", []) for c in fr["schema"]["fields"][1:]]
             ok = bool(v) and not f.get("error")
+            if errors_panel:
+                real = prom("sum(mlflow_trace_ingestion_server_errors_total)")
+                print("trace errors: server says", real, "| dashboard says", v[-1])
+                ok = ok and v[-1] == real and real >= 4
             bad += not ok
             print("ok  " if ok else "BAD ", p["title"], "|", t["legendFormat"], "| series", len(names), "| last", round(v[-1], 4) if v else None, f.get("error", ""))
     return bad
