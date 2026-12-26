@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-const [,, name, theme, from, width = '1600', height = '1640'] = process.argv;
+const [,, name, theme, from, width = '1600', height = '1770'] = process.argv;
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: +width, height: +height } });
 const errors = [];
