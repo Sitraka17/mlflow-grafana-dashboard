@@ -8,7 +8,7 @@ It only uses the Prometheus metrics that MLflow already has. No extra exporter.
 
 *Real screenshot of the demo. The demo activity is fake, and I broke the database on purpose for one minute.*
 
-I looked for an MLflow dashboard in the Grafana catalog and found none, so I made one x)
+In December 2026, I looked for an MLflow dashboard in the Grafana catalog and found none, so I made one x)
 
 ## What it answers
 
@@ -60,7 +60,7 @@ The demo has no password. Keep it on your computer.
 
    If your server uses `--app-name basic-auth`, add `basic_auth` to the Prometheus job.
 
-3. In Grafana: Dashboards, New, Import, then upload [mlflow-dashboard.json](mlflow-dashboard.json).
+3. In Grafana: Dashboards, New, Import, then enter the ID **26298** ([Grafana catalog](https://grafana.com/grafana/dashboards/26298)). You can also upload [mlflow-dashboard.json](mlflow-dashboard.json).
 
 ## Tested with
 
