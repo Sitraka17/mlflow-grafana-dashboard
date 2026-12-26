@@ -169,7 +169,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "min(up{job=~\"$job\", instance=~\"$instance\"})",
+          "expr": "min(up{job=~\"$job\", instance=~\"$instance\"} and on (job, instance) last_over_time(mlflow_exporter_info{job=~\"$job\", instance=~\"$instance\"}[$__range]))",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -237,7 +237,7 @@
       "id": 3,
       "type": "stat",
       "title": "Version",
-      "description": "Version of the running server. It appears after the first counted request.",
+      "description": "Version seen in the metrics. It appears after the first counted request. If you see two versions, empty the metrics folder before you start MLflow.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -323,8 +323,8 @@
           "refId": "A",
           "expr": "sum(rate(mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "format": "time_series",
           "editorMode": "code"
         }
@@ -369,7 +369,7 @@
       "id": 5,
       "type": "stat",
       "title": "Server errors",
-      "description": "Share of HTTP requests that end with a 5xx status.",
+      "description": "Share of HTTP requests that end with a 5xx status. The first error of a new status can be missing here: see Errors by method and status.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -389,8 +389,8 @@
           "refId": "A",
           "expr": "(sum(rate(mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"5..\"}[$__rate_interval])) or vector(0)) / sum(rate(mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "format": "time_series",
           "editorMode": "code"
         }
@@ -464,8 +464,8 @@
           "refId": "A",
           "expr": "histogram_quantile(0.95, sum by (le) (rate(mlflow_http_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "format": "time_series",
           "editorMode": "code"
         }
@@ -538,8 +538,8 @@
           "refId": "A",
           "expr": "sum(rate(mlflow_spans_ingested_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "format": "time_series",
           "editorMode": "code"
         }
@@ -584,7 +584,7 @@
       "id": 8,
       "type": "stat",
       "title": "Trace errors",
-      "description": "Server errors while storing traces, over the selected time range. The very first error is counted too.",
+      "description": "Server errors while storing traces, over the selected time range. Rejected traces (4xx) are not counted.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -602,7 +602,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "sum(clamp_min(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} - (mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} offset $__range or mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} * 0), 0)) or vector(0)",
+          "expr": "sum((last_over_time(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"}[$__range]) - (last_over_time(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"}[1h] offset $__range) or last_over_time(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"}[$__range]) * 0) >= 0) or increase(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"}[$__range])) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -675,8 +675,8 @@
           "refId": "A",
           "expr": "histogram_quantile(0.95, sum by (le) (rate(mlflow_otlp_request_duration_seconds_bucket{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "",
-          "instant": false,
-          "range": true,
+          "instant": true,
+          "range": false,
           "format": "time_series",
           "editorMode": "code"
         }
@@ -742,7 +742,7 @@
       "id": 11,
       "type": "timeseries",
       "title": "Requests by status",
-      "description": "HTTP requests per second. With the default server, artifact files and /v1/traces are not counted here.",
+      "description": "HTTP requests per second. With the default server, artifact files, AI Gateway calls, jobs and /v1/traces are not counted here.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1033,7 +1033,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "Errors by method and status",
-      "description": "4xx: often a wrong id or a missing right. 5xx: the server or its database.",
+      "description": "4xx: often a wrong id or a missing permission. 5xx: the server or its database.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1051,7 +1051,7 @@
             "uid": "${datasource}"
           },
           "refId": "A",
-          "expr": "sum by (method, status) (clamp_min(mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"} - (mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"} offset $__rate_interval or mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"} * 0), 0)) / ($__rate_interval_ms / 1000)",
+          "expr": "sum by (method, status) ((mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"} - (last_over_time(mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"}[1h] offset $__rate_interval) or mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"} * 0) >= 0) / ($__rate_interval_ms / 1000) or rate(mlflow_http_request_total{job=~\"$job\", instance=~\"$instance\", status=~\"4..|5..\"}[$__rate_interval]))",
           "legendFormat": "{{method}} {{status}}",
           "instant": false,
           "range": true,
@@ -1314,7 +1314,7 @@
             "uid": "${datasource}"
           },
           "refId": "B",
-          "expr": "sum(clamp_min(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} - (mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} offset $__rate_interval or mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} * 0), 0)) / ($__rate_interval_ms / 1000) or vector(0)",
+          "expr": "sum((mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} - (last_over_time(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"}[1h] offset $__rate_interval) or mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"} * 0) >= 0) / ($__rate_interval_ms / 1000) or rate(mlflow_trace_ingestion_server_errors_total{job=~\"$job\", instance=~\"$instance\"}[$__rate_interval])) or vector(0)",
           "legendFormat": "server errors",
           "instant": false,
           "range": true,
