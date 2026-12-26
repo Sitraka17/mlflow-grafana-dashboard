@@ -18,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Add a dead target, which must not change the dashboard
-        run: printf '  - job_name: other\n    static_configs:\n      - targets: ["other:1234"]\n' >> demo/prometheus.yml
+        run: |
+          printf '  - job_name: other\n    static_configs:\n      - targets: ["other:1234"]\n' >> demo/prometheus.yml
       - run: $COMPOSE up -d --build --quiet-pull
       - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright >/dev/null && npx playwright install chromium >/dev/null && ln -s /tmp/pw/node_modules $GITHUB_WORKSPACE/node_modules
       - name: Let the demo run
